@@ -7,7 +7,8 @@
 <!--
   Module iframe « Election au Conseil fédéral » (succession Guy Parmelin), version romande.
   Refait d'après le module alémanique de Blick (bundesratswahl-2026-live-domi.blick.tools)
-  et branché sur les mêmes données en direct :
+  Figé sur les résultats définitifs (variable FINAL). Pour revenir au direct : FINAL = null.
+  Données en direct d'origine :
     https://catnap.blick.tools/tenant/domi/bundesratswahl-2026-domi/data/latest.json
   Les chiffres se mettent donc à jour en même temps que la version alémanique (toutes les 30 s).
 
@@ -107,6 +108,18 @@
   "use strict";
   var DATA_URL = "https://catnap.blick.tools/tenant/domi/bundesratswahl-2026-domi/data/latest.json";
   var POLL_MS = 30000;
+  // Résultats définitifs (relevés le 9 décembre 2026) : la page ne va plus chercher les données en direct
+  var FINAL = [
+    ["Marco Chiesa","Marco Chiesa (SVP/TI)","SVP","GEWÄHLT",[82,114,132,0]],
+    ["Thomas Aeschi","Thomas Aeschi (SVP/ZG)","SVP","Im Rennen",[79,81,78,0]],
+    ["Delphine Klopfenstein Broggini","Delphine Klopfenstein Broggini (Grüne/GE)","Grüne","Im Rennen",[35,0,0,0]],
+    ["Céline Amaudruz","Céline Amaudruz (SVP/GE)","SVP","Im Rennen",[34,35,34,0]],
+    ["Vereinzelte","Vereinzelte","-","Im Rennen",[14,14,0,0]]
+  ].map(function(b){
+    var r = { kandidat:b[0], label_anzeige:b[1], partei:b[2], status:b[3], absolutes_mehr:123 };
+    for (var n = 1; n <= 4; n++) { r["wg_" + n] = b[4][n-1]; r["gueltige_wg_" + n] = n <= 3 ? 244 : 0; }
+    return r;
+  });
   var ROUNDS = 4;
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.get("demo") === "1";
@@ -154,7 +167,7 @@
     var started = n > 1 && roundHasData(rows, n);
     return rows.filter(function(r){
       // Dès le 2e tour : un candidat sans voix dans ce tour (retiré ou éliminé) n'est plus affiché
-      if (started && !isOther(r) && votes(r, n) === 0) return false;
+      if (started && votes(r, n) === 0) return false;
       if (!isReserve(r)) return true;
       // Candidat surprise : affiché seulement s'il a obtenu des voix
       for (var k = 1; k <= ROUNDS; k++) if (votes(r, k) > 0) return true;
@@ -273,7 +286,7 @@
     if (maj) leg += '<span><i class="dash"></i>Majorité absolue (' + maj + ' voix)</span>';
     $("legend").innerHTML = leg;
 
-    $("updated").textContent = state.updated ? "Mise à jour: " + state.updated.toLocaleTimeString("fr-CH", { hour:"2-digit", minute:"2-digit" }) : "";
+    $("updated").textContent = (FINAL && !DEMO) ? "Résultats définitifs" : state.updated ? "Mise à jour: " + state.updated.toLocaleTimeString("fr-CH", { hour:"2-digit", minute:"2-digit" }) : "";
   }
 
   $("tabs").addEventListener("click", function(e){
@@ -299,6 +312,7 @@
 
   function refresh(){
     if (DEMO) { state.rows = demoRows(); state.updated = new Date(); render(); return; }
+    if (FINAL) { state.rows = FINAL; state.updated = null; render(); return; }
     fetch(DATA_URL + "?t=" + Math.floor(Date.now() / POLL_MS), { cache:"no-store" })
       .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function(rows){ if (Array.isArray(rows) && rows.length) { state.rows = rows; state.updated = new Date(); render(); } })
@@ -316,8 +330,10 @@
 
   var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(render, 150); });
   refresh();
-  setInterval(function(){ if (!document.hidden) refresh(); }, POLL_MS);
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) refresh(); });
+  if (!FINAL || DEMO) {
+    setInterval(function(){ if (!document.hidden) refresh(); }, POLL_MS);
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden) refresh(); });
+  }
 })();
 </script>
 <!-- Ajustement automatique de la hauteur de l'iframe dans les articles et l'appli Blick -->
