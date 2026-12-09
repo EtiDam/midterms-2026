@@ -131,7 +131,7 @@
   };
   var ORD = ["1er", "2e", "3e", "4e"];
   // Accord au féminin (Elue, est élue)
-  var WOMEN = /^(Delphine Klopfenstein Broggini)$/i;
+  var WOMEN = /^(Delphine Klopfenstein Broggini|Céline Amaudruz)$/i;
   function fem(r){ return WOMEN.test(r.kandidat || "") ? "e" : ""; }
 
   var state = { rows:null, round:null, userPicked:false, updated:null };
@@ -150,11 +150,14 @@
   function roundHasData(rows, n){ return valid(rows, n) > 0 || rows.some(function(r){ return votes(r, n) > 0; }); }
   function statusOf(r){ return STATUS[String(r.status || "").toLowerCase()] || null; }
 
-  function visibleRows(rows){
+  function visibleRows(rows, n){
+    var started = n > 1 && roundHasData(rows, n);
     return rows.filter(function(r){
+      // Dès le 2e tour : un candidat sans voix dans ce tour (retiré ou éliminé) n'est plus affiché
+      if (started && !isOther(r) && votes(r, n) === 0) return false;
       if (!isReserve(r)) return true;
       // Candidat surprise : affiché seulement s'il a obtenu des voix
-      for (var n = 1; n <= ROUNDS; n++) if (votes(r, n) > 0) return true;
+      for (var k = 1; k <= ROUNDS; k++) if (votes(r, k) > 0) return true;
       return false;
     });
   }
@@ -186,11 +189,11 @@
 
   function render(){
     var rows = state.rows; if (!rows) return;
-    var vis = visibleRows(rows);
     var last = lastRound(rows);
     if (FORCED && FORCED >= 1 && FORCED <= ROUNDS) state.round = FORCED;
     else if (!state.userPicked || state.round > last) state.round = last;
     var n = state.round;
+    var vis = visibleRows(rows, n);
     var maj = +(rows[0] && rows[0].absolutes_mehr) || 0;
     var v = valid(rows, n);
     var anyData = roundHasData(rows, 1);
