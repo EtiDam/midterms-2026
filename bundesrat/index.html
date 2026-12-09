@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Election au Conseil fédéral 2026</title>
+<!--
+  Module iframe « Election au Conseil fédéral » (succession Guy Parmelin), version romande.
+  Refait d'après le module alémanique de Blick (bundesratswahl-2026-live-domi.blick.tools)
+  et branché sur les mêmes données en direct :
+    https://catnap.blick.tools/tenant/domi/bundesratswahl-2026-domi/data/latest.json
+  Les chiffres se mettent donc à jour en même temps que la version alémanique (toutes les 30 s).
+
+  Paramètres d'URL :
+    theme = dark | light   (défaut : suit l'appareil, ou le thème transmis par Blick)
+    demo  = 1              (chiffres fictifs pour tester l'affichage)
+    tour  = 1..4           (forcer l'affichage d'un tour)
+-->
+<style>
+  :root{
+    --ink:#111; --muted:#666; --line:#ddd; --bg:#fff; --track:#f5f5f5; --brand:#e20000;
+    --banner:#f5f5f5; --on-brand:#fff;
+    --font:"BlickVariable","GT America",Inter,Arial,Helvetica,sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ --ink:#f2f2f2; --muted:#a0a0a0; --line:#333; --bg:#111; --track:#222; --banner:#1d1d1d; color-scheme:dark; }
+  }
+  :root[data-theme="dark"]{ --ink:#f2f2f2; --muted:#a0a0a0; --line:#333; --bg:#111; --track:#222; --banner:#1d1d1d; color-scheme:dark; }
+
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-text-size-adjust:100%}
+  .wrap{max-width:1100px;margin:0 auto;padding:12px 16px 14px}
+
+  h1{font-size:22px;line-height:1.15;margin:0 0 10px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .live{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;letter-spacing:.04em;
+    color:var(--on-brand);background:var(--brand);border-radius:3px;padding:2px 6px;text-transform:uppercase}
+  .live::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:blink 1.6s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.25}}
+
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-bottom:10px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{font:inherit;font-size:13px;font-weight:700;border:1.5px solid var(--brand);background:transparent;color:var(--brand);
+    border-radius:999px;padding:4px 12px;cursor:pointer;white-space:nowrap}
+  .tabs button[aria-selected="true"]{background:var(--brand);color:var(--on-brand)}
+  .tabs button:disabled{border-color:var(--line);color:var(--muted);cursor:default}
+  .stats{font-size:13px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+  .stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+  .banner{background:var(--banner);border-left:3px solid var(--ink);padding:9px 12px;font-size:14px;font-weight:700;margin-bottom:12px}
+  .banner.win{border-left-color:var(--brand)}
+
+  .chart{position:relative;margin-top:26px}
+  .overlay{position:absolute;left:0;right:0;top:0;bottom:22px;display:grid;pointer-events:none;z-index:2}
+  .row{display:grid;grid-template-columns:minmax(120px,230px) 1fr;gap:10px;align-items:center;margin-bottom:10px}
+  .who{text-align:right;line-height:1.15;min-width:0}
+  .who .nm{font-size:14px;font-weight:800;display:block}
+  .who .pt{font-size:11px;color:var(--muted)}
+  .track{position:relative;height:24px;background:var(--track);border-radius:2px}
+  .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;transition:width .6s ease;min-width:0}
+  .val{position:absolute;top:50%;transform:translateY(-50%);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;transition:left .6s ease}
+  .badge{display:inline-block;font-size:10px;font-weight:800;color:#fff;background:var(--brand);border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:1px;text-transform:uppercase;letter-spacing:.03em}
+  .badge.out{background:var(--muted)}
+  .row.dim .fill{opacity:.45}
+
+  .plot{position:absolute;top:-22px;bottom:0;pointer-events:none}
+  .maj{position:absolute;top:-8px;bottom:0;border-left:2px dashed var(--brand)}
+  .maj.right span{transform:translateX(calc(-100% + 2px))}
+  .maj span{position:absolute;top:-19px;transform:translateX(-50%);font-size:11px;font-weight:800;color:var(--brand);white-space:nowrap}
+  .axis{position:relative;height:20px;border-top:1px solid var(--line);margin-top:2px}
+  .axis span{position:absolute;top:3px;transform:translateX(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .axis span.m{color:var(--brand);font-weight:800}
+  .axis .unit{right:0;transform:none}
+
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin:8px 0 10px}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+  .legend i.dash{width:14px;height:0;border-top:2px dashed var(--brand);vertical-align:3px}
+
+  .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+
+  @media (max-width:600px){
+    h1{font-size:19px}
+    .row{grid-template-columns:minmax(92px,130px) 1fr;gap:8px}
+    .who .nm{font-size:13px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span>Election au Conseil fédéral</span><span class="live" id="live" hidden>En direct</span></h1>
+  <div class="top">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Tours de scrutin"></div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="chart" id="chart" aria-live="polite"></div>
+  <div class="legend" id="legend"></div>
+  <div class="foot">
+    <span>Source: Services du Parlement / Infographie Blick</span>
+    <span id="updated"></span>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var DATA_URL = "https://catnap.blick.tools/tenant/domi/bundesratswahl-2026-domi/data/latest.json";
+  var POLL_MS = 30000;
+  var ROUNDS = 4;
+  var qs = new URLSearchParams(location.search);
+  var DEMO = qs.get("demo") === "1";
+  var FORCED = parseInt(qs.get("tour"), 10) || null;
+
+  // Partis : abréviations romandes et couleurs reprises du module alémanique
+  var PARTIES = {
+    "SVP":   { fr:"UDC",   name:"UDC",   color:"#3d9900" },
+    "Grüne": { fr:"Verts", name:"Verts", color:"#66ff00" },
+    "SP":    { fr:"PS",    name:"PS",    color:"#e2001a" },
+    "FDP":   { fr:"PLR",   name:"PLR",   color:"#0064e6" },
+    "Mitte": { fr:"Centre",name:"Centre",color:"#f59c00" },
+    "GLP":   { fr:"Vert'libéraux", name:"Vert'libéraux", color:"#a6cf42" },
+    "EVP":   { fr:"PEV",   name:"PEV",   color:"#ffd500" }
+  };
+  var OTHER = { name:"Voix éparses", color:"#6a6262" };
+
+  // Statuts transmis en allemand dans les données
+  var STATUS = {
+    "gewählt":"Elu", "gewaehlt":"Elu",
+    "ausgeschieden":"Eliminé", "zurückgezogen":"Retiré", "zurueckgezogen":"Retiré"
+  };
+  var ORD = ["1er", "2e", "3e", "4e"];
+  // Accord au féminin (Elue, est élue)
+  var WOMEN = /^(Delphine Klopfenstein Broggini)$/i;
+  function fem(r){ return WOMEN.test(r.kandidat || "") ? "e" : ""; }
+
+  var state = { rows:null, round:null, userPicked:false, updated:null };
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  // « Delphine Klopfenstein Broggini (Grüne/GE) » -> { party:"Grüne", canton:"GE" }
+  function parseLabel(r){
+    var m = /\(([^/()]+)\/([^)]+)\)\s*$/.exec(r.label_anzeige || "");
+    return { party: (m ? m[1] : r.partei || "").trim(), canton: m ? m[2].trim() : "" };
+  }
+  function isOther(r){ return /^vereinzelte$/i.test(r.kandidat || ""); }
+  function isReserve(r){ return /^reserve/i.test(r.kandidat || ""); }
+  function votes(r, n){ return +r["wg_" + n] || 0; }
+  function valid(rows, n){ var v = 0; rows.forEach(function(r){ v = Math.max(v, +r["gueltige_wg_" + n] || 0); }); return v; }
+  function roundHasData(rows, n){ return valid(rows, n) > 0 || rows.some(function(r){ return votes(r, n) > 0; }); }
+  function statusOf(r){ return STATUS[String(r.status || "").toLowerCase()] || null; }
+
+  function visibleRows(rows){
+    return rows.filter(function(r){
+      if (!isReserve(r)) return true;
+      // Candidat surprise : affiché seulement s'il a obtenu des voix
+      for (var n = 1; n <= ROUNDS; n++) if (votes(r, n) > 0) return true;
+      return false;
+    });
+  }
+
+  function lastRound(rows){
+    for (var n = ROUNDS; n >= 1; n--) if (roundHasData(rows, n)) return n;
+    return 1;
+  }
+
+  function winner(rows){
+    var w = null;
+    rows.forEach(function(r){ if (statusOf(r) === "Elu") w = r; });
+    return w;
+  }
+
+  function niceMax(maj, top){
+    var target = Math.max(maj * 1.2, top * 1.05, 30);
+    return Math.ceil(target / 30) * 30;
+  }
+
+  function renderTabs(rows){
+    var last = lastRound(rows), html = "";
+    var shown = Math.max(1, last);
+    for (var n = 1; n <= shown; n++) {
+      html += '<button role="tab" data-n="' + n + '" aria-selected="' + (n === state.round) + '">' + ORD[n-1] + ' tour</button>';
+    }
+    $("tabs").innerHTML = html;
+  }
+
+  function render(){
+    var rows = state.rows; if (!rows) return;
+    var vis = visibleRows(rows);
+    var last = lastRound(rows);
+    if (FORCED && FORCED >= 1 && FORCED <= ROUNDS) state.round = FORCED;
+    else if (!state.userPicked || state.round > last) state.round = last;
+    var n = state.round;
+    var maj = +(rows[0] && rows[0].absolutes_mehr) || 0;
+    var v = valid(rows, n);
+    var anyData = roundHasData(rows, 1);
+    var w = winner(rows);
+
+    renderTabs(rows);
+    $("stats").innerHTML = 'Bulletins valables: <b>' + v + '</b><span>Majorité absolue: <b>' + (maj || "–") + '</b></span>';
+    $("live").hidden = !!w || !anyData;
+
+    // Bandeau d'information
+    var b = $("banner");
+    if (w) {
+      var pw = parseLabel(w), wName = w.kandidat;
+      var wr = 1; for (var k = 1; k <= ROUNDS; k++) if (votes(w, k) >= maj && maj) { wr = k; break; }
+      b.className = "banner win";
+      b.innerHTML = esc(wName) + " (" + esc((PARTIES[pw.party] || {}).fr || pw.party) + ") est élu" + fem(w) +
+        " au Conseil fédéral au " + ORD[wr-1] + " tour avec " + votes(w, wr) + " voix.";
+      b.hidden = false;
+    } else if (!anyData) {
+      b.className = "banner";
+      b.textContent = "L'élection débute ce matin à 8h. Les résultats s'afficheront ici en direct.";
+      b.hidden = false;
+    } else {
+      b.className = "banner";
+      b.textContent = "Personne n'a encore atteint la majorité absolue. Un " + (ORD[last] || "nouveau") + " tour est nécessaire.";
+      b.hidden = n !== last || !maj || vis.some(function(r){ return votes(r, last) >= maj; });
+    }
+
+    // Graphique
+    var top = 0; vis.forEach(function(r){ top = Math.max(top, votes(r, n)); });
+    var max = niceMax(maj, top);
+    var pct = function(x){ return (x / max * 100); };
+
+    var html = "";
+    vis.forEach(function(r){
+      var other = isOther(r), p = parseLabel(r), meta = PARTIES[p.party];
+      var color = other ? OTHER.color : (meta ? meta.color : OTHER.color);
+      var name = other ? OTHER.name : r.kandidat;
+      var sub = other ? "" : [meta ? meta.fr : (p.party && p.party !== "-" ? p.party : ""), p.canton].filter(Boolean).join(" / ");
+      var x = votes(r, n), st = statusOf(r);
+      var badge = st === "Elu" ? '<span class="badge">Elu' + fem(r) + '</span>'
+                : st ? '<span class="badge out">' + st + '</span>' : "";
+      var w2 = pct(x);
+      html += '<div class="row' + (st && st !== "Elu" ? " dim" : "") + '">' +
+        '<div class="who"><span class="nm">' + esc(name) + badge + '</span>' + (sub ? '<span class="pt">' + esc(sub) + '</span>' : "") + '</div>' +
+        '<div class="track"><div class="fill" style="width:' + w2.toFixed(2) + '%;background:' + color + '"></div>' +
+        '<span class="val" style="left:calc(' + w2.toFixed(2) + '% + 6px)">' + x + '</span></div></div>';
+    });
+
+    // Axe et ligne de majorité absolue
+    var ticks = "";
+    for (var t = 0; t <= max; t += 30) {
+      if (maj && Math.abs(t - maj) < max * 0.06) continue;   // évite le chevauchement avec le chiffre de la majorité
+      if (t === max) continue;
+      ticks += '<span style="left:' + pct(t) + '%">' + t + '</span>';
+    }
+    if (maj) ticks += '<span class="m" style="left:' + pct(maj) + '%">' + maj + '</span>';
+    ticks += '<span class="unit">voix</span>';
+
+    var small = window.innerWidth <= 600;
+    var labelW = small ? "minmax(92px,130px)" : "minmax(120px,230px)";
+    html = '<div class="overlay" style="grid-template-columns:' + labelW + ' 1fr;gap:' + (small ? 8 : 10) + 'px">' +
+             '<div></div><div style="position:relative">' +
+             (maj ? '<div class="maj' + (pct(maj) > 65 ? " right" : "") + '" style="left:' + pct(maj) + '%"><span>Majorité absolue: ' + maj + '</span></div>' : "") +
+           '</div></div>' + html +
+           '<div class="row" style="margin:0"><div></div><div class="axis">' + ticks + '</div></div>';
+    $("chart").innerHTML = html;
+
+    // Légende : seulement les partis présents
+    var seen = {}, leg = "";
+    vis.forEach(function(r){
+      if (isOther(r)) return;
+      var p = parseLabel(r).party, meta = PARTIES[p];
+      if (meta && !seen[p]) { seen[p] = 1; leg += '<span><i style="background:' + meta.color + '"></i>' + meta.name + '</span>'; }
+    });
+    if (vis.some(isOther)) leg += '<span><i style="background:' + OTHER.color + '"></i>' + OTHER.name + '</span>';
+    if (maj) leg += '<span><i class="dash"></i>Majorité absolue (' + maj + ' voix)</span>';
+    $("legend").innerHTML = leg;
+
+    $("updated").textContent = state.updated ? "Mise à jour: " + state.updated.toLocaleTimeString("fr-CH", { hour:"2-digit", minute:"2-digit" }) : "";
+  }
+
+  $("tabs").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-n]"); if (!btn) return;
+    state.round = +btn.dataset.n; state.userPicked = true; render();
+  });
+
+  function demoRows(){
+    var base = [
+      ["Marco Chiesa","Marco Chiesa (SVP/TI)","SVP",[98,125,0,0]],
+      ["Thomas Aeschi","Thomas Aeschi (SVP/ZG)","SVP",[87,103,0,0]],
+      ["Delphine Klopfenstein Broggini","Delphine Klopfenstein Broggini (Grüne/GE)","Grüne",[44,4,0,0]],
+      ["Reserve Sprengkandidat 1","Reserve Sprengkandidat 1","-",[0,0,0,0]],
+      ["Vereinzelte","Vereinzelte","-",[9,4,0,0]]
+    ];
+    var valids = [238, 236, 0, 0];
+    return base.map(function(b, i){
+      var r = { kandidat:b[0], label_anzeige:b[1], partei:b[2], absolutes_mehr:119, status: i === 0 ? "Gewählt" : "Wartend" };
+      for (var n = 1; n <= ROUNDS; n++) { r["wg_" + n] = b[3][n-1]; r["gueltige_wg_" + n] = valids[n-1]; }
+      return r;
+    });
+  }
+
+  function refresh(){
+    if (DEMO) { state.rows = demoRows(); state.updated = new Date(); render(); return; }
+    fetch(DATA_URL + "?t=" + Math.floor(Date.now() / POLL_MS), { cache:"no-store" })
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(rows){ if (Array.isArray(rows) && rows.length) { state.rows = rows; state.updated = new Date(); render(); } })
+      .catch(function(){ if (!state.rows) { $("banner").hidden = false; $("banner").textContent = "Les résultats ne sont pas disponibles pour le moment. Nouvel essai dans quelques secondes."; } });
+  }
+
+  // Thème transmis par Blick (#theme=dark, puis messages CHANGE_THEME), ou forcé avec ?theme=
+  var THEME = qs.get("theme") || new URLSearchParams(location.hash.slice(1)).get("theme");
+  if (THEME === "dark" || THEME === "light") document.documentElement.setAttribute("data-theme", THEME);
+  window.addEventListener("message", function(e){
+    if (e && e.data && e.data.blick_event_type === "CHANGE_THEME" && (e.data.theme === "dark" || e.data.theme === "light") && !qs.get("theme")) {
+      document.documentElement.setAttribute("data-theme", e.data.theme);
+    }
+  });
+
+  var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(render, 150); });
+  refresh();
+  setInterval(function(){ if (!document.hidden) refresh(); }, POLL_MS);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) refresh(); });
+})();
+</script>
+<!-- Ajustement automatique de la hauteur de l'iframe dans les articles et l'appli Blick -->
+<script src="https://www.blick.ch/assets/iframeHeightAdjustment.js"></script>
+</body>
+</html>
