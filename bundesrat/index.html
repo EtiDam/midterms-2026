@@ -247,6 +247,8 @@
       var name = other ? OTHER.name : r.kandidat;
       var sub = other ? "" : [meta ? meta.fr : (p.party && p.party !== "-" ? p.party : ""), p.canton].filter(Boolean).join(" / ");
       var x = votes(r, n), st = statusOf(r);
+      // Le badge « Elu » n'apparaît qu'au tour où la majorité absolue est atteinte
+      if (st === "Elu" && !(maj && x >= maj)) st = null;
       var badge = st === "Elu" ? '<span class="badge">Elu' + fem(r) + '</span>'
                 : st ? '<span class="badge out">' + st + '</span>' : "";
       var w2 = pct(x);
